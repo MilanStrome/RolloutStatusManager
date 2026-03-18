@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>RV - Rollout Status Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+/* ══════════════════════════════════════
+   THEMES  — 3 light  +  2 dark
+   Default: Aurora (light)
+══════════════════════════════════════ */
+:root{
+  --bg:#f0f4ff;--surface:#fff;--s2:#e8eeff;--s3:#dde5ff;
+  --border:#c8d3f5;--b2:#a8bcf0;
+  --accent:#4361ee;--a2:#7209b7;--a3:#4cc9f0;
+  --warn:#f59e0b;--danger:#ef4444;--ok:#22c55e;
+  --text:#0f172a;--t2:#3d4e7a;--t3:#8898c4;
+  --sh:0 2px 14px rgba(67,97,238,.10);--sh2:0 8px 32px rgba(67,97,238,.16);
+  --r:10px;--rl:16px;--rx:22px;
+  --mono:'DM Mono',monospace;--sans:'Inter',sans-serif;
+}
+body.aurora{--bg:#f0f4ff;--surface:#fff;--s2:#e8eeff;--s3:#dde5ff;--border:#c8d3f5;--b2:#a8bcf0;--accent:#4361ee;--a2:#7209b7;--text:#0f172a;--t2:#3d4e7a;--t3:#8898c4;}
+body.sand{--bg:#faf8f3;--surface:#fff;--s2:#f5f0e8;--s3:#ede8db;--border:#ddd4c0;--b2:#c8bc9f;--accent:#b45309;--a2:#7c3aed;--text:#1c1814;--t2:#57534e;--t3:#a8a29e;--sh:0 2px 14px rgba(92,56,0,.08);}
+body.mint{--bg:#f0fdf8;--surface:#fff;--s2:#e7fdf4;--s3:#d1fae8;--border:#a7f3d0;--b2:#6ee7b7;--accent:#059669;--a2:#0891b2;--text:#0c2a1e;--t2:#1e5c42;--t3:#6ee7b7;--sh:0 2px 14px rgba(5,150,105,.09);}
+body.crimson{--bg:#fff5f5;--surface:#fff;--s2:#fff0f0;--s3:#ffe4e4;--border:#fecaca;--b2:#fca5a5;--accent:#dc2626;--a2:#9f1239;--warn:#b45309;--ok:#15803d;--text:#1a0606;--t2:#7f1d1d;--t3:#f87171;--sh:0 2px 14px rgba(220,38,38,.10);--sh2:0 8px 32px rgba(220,38,38,.14);}
+body.blossom{--bg:#fff0f9;--surface:#fff;--s2:#ffe8f5;--s3:#ffd6ee;--border:#fbcfe8;--b2:#f9a8d4;--accent:#db2777;--a2:#9333ea;--warn:#b45309;--ok:#15803d;--text:#1a0614;--t2:#831843;--t3:#f9a8d4;--sh:0 2px 14px rgba(219,39,119,.10);--sh2:0 8px 32px rgba(219,39,119,.14);}
+body.cosmos{--bg:#080b14;--surface:#0f1322;--s2:#161b30;--s3:#1e253d;--border:#252e4a;--b2:#343f61;--accent:#818cf8;--a2:#c084fc;--a3:#67e8f9;--warn:#fbbf24;--danger:#f87171;--ok:#4ade80;--text:#e2e8f0;--t2:#94a3b8;--t3:#475569;--sh:0 2px 14px rgba(0,0,0,.45);--sh2:0 8px 32px rgba(0,0,0,.65);}
+body.obsidian{--bg:#0a0a0c;--surface:#111115;--s2:#18181f;--s3:#1f1f2a;--border:#28282f;--b2:#38384a;--accent:#4ade80;--a2:#22d3ee;--warn:#f59e0b;--danger:#f87171;--ok:#4ade80;--text:#f1f5f9;--t2:#94a3b8;--t3:#4b5563;--sh:0 2px 14px rgba(0,0,0,.5);--sh2:0 8px 32px rgba(0,0,0,.7);}
+body.neon{--bg:#0d0015;--surface:#13001f;--s2:#1a0028;--s3:#200032;--border:#2d0050;--b2:#420070;--accent:#d946ef;--a2:#22d3ee;--warn:#fbbf24;--danger:#f87171;--ok:#4ade80;--text:#f0e6ff;--t2:#c084fc;--t3:#7c3aed;--sh:0 2px 14px rgba(0,0,0,.55);--sh2:0 8px 32px rgba(217,70,239,.18);}
+
+/* ── New theme dot classes ── */
+.td-crimson{background:linear-gradient(135deg,#fff5f5,#dc2626);}
+.td-blossom{background:linear-gradient(135deg,#fff0f9,#db2777);}
+.td-neon{background:linear-gradient(135deg,#0d0015,#d946ef);}
+
+/* ── Filter pills (status filter) ── */
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+.filter-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:100px;border:1.5px solid var(--border);background:var(--s2);font-size:.7rem;font-weight:600;color:var(--t2);cursor:pointer;transition:all .15s;user-select:none;}
+.filter-pill:hover{border-color:var(--b2);}
+.filter-pill.active-all{border-color:var(--accent);background:rgba(67,97,238,.1);color:var(--accent);}
+body.crimson .filter-pill.active-all,body.blossom .filter-pill.active-all{background:rgba(220,38,38,.1);}
+.filter-pill.active-ip{border-color:var(--warn);background:rgba(245,158,11,.1);color:var(--warn);}
+.filter-pill.active-halted{border-color:var(--danger);background:rgba(239,68,68,.1);color:var(--danger);}
+.filter-pill.active-done{border-color:var(--ok);background:rgba(34,197,94,.1);color:var(--ok);}
+.filter-pill.active-draft{border-color:var(--t3);background:rgba(148,163,184,.1);color:var(--t3);}
+.filter-pill .fp-dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+.filter-count{font-size:.62rem;background:var(--s3);padding:1px 5px;border-radius:6px;font-weight:700;}
+
+/* ── Sidebar theme panel ── */
+.sb-theme-panel{padding:10px 15px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+.theme-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin-top:6px;}
+.tg-item{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:5px 3px;border-radius:8px;border:1.5px solid transparent;transition:all .12s;}
+.tg-item:hover{background:var(--bg);}
+.tg-item.on{border-color:var(--accent);background:var(--bg);}
+.tg-circle{width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(128,128,128,.18);flex-shrink:0;}
+.tg-label{font-size:.56rem;font-weight:600;color:var(--t3);text-align:center;line-height:1.2;}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:14px;}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6;transition:background .2s,color .2s;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:8px;}
+
+/* ── Header ── */
+.hdr{position:sticky;top:0;z-index:200;height:54px;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border);backdrop-filter:blur(12px);}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--a2));display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+.hdr-title{font-size:.9rem;font-weight:800;letter-spacing:-.01em;}
+.hdr-sub{font-size:.6rem;color:var(--t3);font-weight:500;}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px;position:relative;}
+
+/* Theme dot classes — used by sidebar swatch grid */
+.td-aurora{background:linear-gradient(135deg,#dde8ff,#4361ee);}
+.td-sand{background:linear-gradient(135deg,#faf8f3,#b45309);}
+.td-mint{background:linear-gradient(135deg,#f0fdf8,#059669);}
+.td-cosmos{background:linear-gradient(135deg,#080b14,#818cf8);}
+.td-obsidian{background:linear-gradient(135deg,#0a0a0c,#4ade80);}
+
+/* Auth pill */
+.auth-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;cursor:pointer;border:1px solid var(--border);background:var(--s2);font-size:.72rem;font-weight:600;color:var(--t2);user-select:none;transition:all .15s;}
+.auth-pill:hover{border-color:var(--b2);}
+.auth-pill.on{border-color:var(--accent);color:var(--accent);}
+.a-dot{width:7px;height:7px;border-radius:50%;background:var(--t3);transition:background .2s;}
+.a-dot.on{background:var(--accent);}
+.a-chev{color:var(--t3);transition:transform .2s;}
+.auth-dd{position:absolute;top:calc(100%+8px);right:0;width:256px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);box-shadow:var(--sh2);z-index:400;padding:14px;}
+.auth-lbl{font-size:.66rem;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.09em;margin-bottom:10px;}
+
+/* ── Layout ── */
+.layout{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 54px);}
+@media(max-width:900px){.layout{grid-template-columns:1fr;}}
+
+/* ── Sidebar ── */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;}
+
+/* Sidebar top — fixed controls */
+.sb-top{padding:14px 14px 10px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sb-label{font-size:.58rem;text-transform:uppercase;letter-spacing:.12em;color:var(--t3);font-weight:700;margin-bottom:6px;}
+
+/* Search */
+.search-wrap{position:relative;margin-bottom:8px;}
+.search-wrap svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--t3);pointer-events:none;}
+.search-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-family:var(--sans);font-size:.76rem;padding:7px 10px 7px 30px;outline:none;transition:border-color .15s;}
+.search-input:focus{border-color:var(--accent);}
+.search-input::placeholder{color:var(--t3);}
+
+/* Quick-select row */
+.quick-row{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;}
+.qs-btn{font-size:.65rem;font-weight:600;padding:3px 6px;border-radius:100px;border:1px solid var(--border);background:var(--s2);color:var(--t2);cursor:pointer;transition:all .12s;user-select:none;}
+.qs-btn:hover{border-color:var(--b2);color:var(--accent);}
+.qs-btn.cat-btn{display:flex;align-items:center;gap:4px;}
+
+/* Sidebar bottom — scrollable app list */
+.sb-body{flex:1;overflow-y:auto;padding:8px 10px 14px;}
+.cat-header{display:flex;align-items:center;gap:7px;cursor:pointer;padding:5px 8px;border-radius:var(--r);border:1px solid var(--border);background:var(--s2);user-select:none;margin-bottom:3px;}
+.cat-icon{font-size:.9rem;}
+.cat-title{font-size:.76rem;font-weight:600;flex:1;}
+.cat-count{font-size:.64rem;color:var(--t2);background:var(--bg);border-radius:10px;padding:1px 6px;border:1px solid var(--border);}
+.cat-arrow{font-size:.68rem;color:var(--t3);transition:transform .15s;}
+.cat-list{display:flex;flex-direction:column;gap:1px;padding-left:4px;margin-bottom:6px;}
+
+/* App item */
+.app-item{display:flex;align-items:center;gap:7px;padding:4px 8px;border-radius:8px;cursor:pointer;font-size:.73rem;border:1.5px solid transparent;transition:all .12s;user-select:none;}
+.app-item:hover{background:var(--s2);border-color:var(--border);}
+.app-item.sel{background:var(--bg);border-color:var(--accent);font-weight:600;}
+.app-item.sel .ai-name{color:var(--accent);}
+.ai-check{width:14px;height:14px;border:1.5px solid var(--border);border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .12s;}
+.app-item.sel .ai-check{background:var(--accent);border-color:var(--accent);}
+.ai-check svg{color:#fff;opacity:0;transition:opacity .12s;}
+.app-item.sel .ai-check svg{opacity:1;}
+.ai-ico{width:20px;height:20px;border-radius:5px;object-fit:cover;flex-shrink:0;border:1px solid var(--border);background:var(--border);}
+.ai-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;color:var(--t2);}
+.no-results{font-size:.72rem;color:var(--t3);text-align:center;padding:12px 0;}
+
+/* Sidebar bottom bar */
+.sb-footer{padding:10px 14px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;display:flex;flex-direction:column;gap:7px;}
+.sel-count-bar{display:flex;align-items:center;justify-content:space-between;}
+.sel-count-txt{font-size:.74rem;font-weight:700;color:var(--t2);}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:var(--r);border:none;cursor:pointer;font-family:var(--sans);font-size:.78rem;font-weight:600;transition:all .15s;white-space:nowrap;}
+.btn:active{transform:scale(.97);}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover:not(:disabled){opacity:.88;box-shadow:0 3px 12px rgba(0,0,0,.18);}
+body.obsidian .btn-primary{color:#0a0a0c;}
+.btn-ghost{background:transparent;color:var(--t2);border:1px solid var(--border);}
+.btn-ghost:hover:not(:disabled){background:var(--s2);border-color:var(--b2);}
+.btn-sm{padding:6px 13px;font-size:.74rem;}
+.btn-xs{padding:3px 9px;font-size:.67rem;}
+.btn-full{width:100%;}
+.spinner{width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .65s linear infinite;}
+body.aurora .spinner,body.sand .spinner,body.mint .spinner,body.crimson .spinner,body.blossom .spinner{border-color:rgba(0,0,0,.12);border-top-color:rgba(0,0,0,.6);}
+body.obsidian .btn-primary{color:#0a0a0c;}
+body.neon .btn-primary{color:#0d0015;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── Main content ── */
+.main{display:flex;flex-direction:column;min-height:calc(100vh - 54px);overflow-y:auto;}
+
+/* Toolbar strip */
+.toolbar{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;flex-shrink:0;}
+.toolbar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;}
+.toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* Stats bar */
+.stats-bar{display:flex;gap:0;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+.stat-block{flex:1;padding:10px 18px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--border);min-width:80px;}
+.stat-block:last-child{border-right:none;}
+.stat-val{font-size:1.4rem;font-weight:800;letter-spacing:-.03em;line-height:1;}
+.stat-lbl{font-size:.6rem;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
+
+/* Progress */
+.prog-wrap{padding:12px 20px;background:var(--s2);border-bottom:1px solid var(--border);}
+.prog-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
+.prog-lbl{font-size:.76rem;font-weight:600;}
+.prog-pct{font-family:var(--mono);font-size:.72rem;color:var(--t2);}
+.prog-bar-track{height:6px;background:var(--border);border-radius:100px;overflow:hidden;}
+.prog-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--a2));border-radius:100px;transition:width .35s ease;width:0%;}
+.prog-step{font-size:.66rem;color:var(--t3);margin-top:4px;font-family:var(--mono);}
+
+/* Alert */
+.alert{display:flex;gap:8px;align-items:flex-start;padding:10px 14px;border-radius:var(--r);font-size:.78rem;line-height:1.5;}
+.alert-error{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.22);color:var(--danger);}
+.alert-warn{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.22);color:var(--warn);}
+.alert-info{background:rgba(67,97,238,.08);border:1px solid rgba(67,97,238,.2);color:var(--accent);}
+
+/* Results area */
+.results{padding:16px 20px;display:flex;flex-direction:column;gap:10px;}
+
+/* Empty state */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:12px;text-align:center;color:var(--t3);}
+.empty-icon{font-size:3rem;opacity:.4;}
+.empty-title{font-size:.9rem;font-weight:700;color:var(--t2);}
+.empty-sub{font-size:.76rem;max-width:320px;line-height:1.6;}
+
+/* ── Rollout Card ── */
+.r-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rx);overflow:hidden;box-shadow:var(--sh);}
+.r-card-hdr{display:flex;align-items:center;gap:11px;padding:12px 16px;background:var(--s2);border-bottom:1px solid var(--border);}
+.r-app-ico{width:34px;height:34px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid var(--border);background:var(--border);}
+.r-app-name{font-weight:700;font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.r-app-pkg{font-size:.6rem;color:var(--t3);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.r-card-msg{font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:100px;animation:popIn .2s ease;white-space:nowrap;}
+.r-card-msg.ok{background:rgba(34,197,94,.13);color:var(--ok);}
+.r-card-msg.err{background:rgba(239,68,68,.13);color:var(--danger);}
+@keyframes popIn{from{opacity:0;transform:scale(.85);}to{opacity:1;transform:scale(1);}}
+
+/* Track rows */
+.r-tracks{display:flex;flex-direction:column;}
+.r-track-row{display:grid;grid-template-columns:120px 1fr auto;align-items:center;gap:14px;padding:11px 16px;border-top:1px solid var(--border);}
+@media(max-width:700px){.r-track-row{grid-template-columns:1fr;gap:8px;}}
+.r-track-name{display:flex;align-items:center;gap:6px;}
+.t-badge{font-size:.6rem;padding:2px 9px;border-radius:100px;font-weight:700;border:1px solid;}
+.t-prod{background:rgba(245,158,11,.1);color:var(--warn);border-color:rgba(245,158,11,.3);}
+.t-beta{background:rgba(34,197,94,.1);color:var(--ok);border-color:rgba(34,197,94,.3);}
+.t-alpha{background:rgba(114,9,183,.1);color:var(--a2);border-color:rgba(114,9,183,.25);}
+.t-int{background:rgba(67,97,238,.1);color:var(--accent);border-color:rgba(67,97,238,.25);}
+
+/* Progress bar in row */
+.r-pct-row{display:flex;align-items:center;gap:9px;flex:1;}
+.r-pct-bar{height:7px;background:var(--border);border-radius:100px;flex:1;overflow:hidden;min-width:60px;}
+.r-pct-fill{height:100%;border-radius:100px;transition:width .4s ease;}
+.r-pct-num{font-family:var(--mono);font-size:.76rem;font-weight:700;min-width:34px;text-align:right;}
+.r-status-chip{font-size:.6rem;padding:2px 8px;border-radius:100px;font-weight:700;white-space:nowrap;}
+.chip-ip{background:rgba(245,158,11,.12);color:var(--warn);}
+.chip-halted{background:rgba(239,68,68,.12);color:var(--danger);}
+.chip-done{background:rgba(34,197,94,.12);color:var(--ok);}
+.chip-draft{background:rgba(148,163,184,.12);color:var(--t3);}
+
+/* Meta row below bar */
+.r-meta{font-size:.62rem;color:var(--t3);margin-top:3px;font-family:var(--mono);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.r-notes{font-size:.61rem;color:var(--t3);margin-top:2px;}
+.r-rel-date{font-family:var(--sans);font-size:.6rem;color:var(--t3);display:inline-flex;align-items:center;gap:3px;opacity:.85;}
+
+/* Package name link */
+.r-app-pkg-link{font-family:var(--mono);font-size:.6rem;color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;margin-top:1px;transition:opacity .15s;word-break:break-all;}
+.r-app-pkg-link:hover{opacity:.7;text-decoration:underline;}
+
+/* Actions */
+.r-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+.pct-editor{display:flex;align-items:center;gap:5px;}
+.pct-editor input[type=range]{width:80px;accent-color:var(--accent);cursor:pointer;}
+.pct-editor input[type=number]{width:46px;padding:3px 5px;font-size:.71rem;text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);}
+.r-empty{padding:12px 16px;font-size:.74rem;color:var(--t3);}
+
+/* No prod release tag */
+.no-prod-tag{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;color:var(--t3);padding:3px 10px;}
+
+/* ── Toast ── */
+.toast-wrap{position:fixed;bottom:22px;right:22px;z-index:9999;display:flex;flex-direction:column;gap:7px;pointer-events:none;}
+.toast{display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:var(--rl);background:var(--surface);border:1px solid var(--border);box-shadow:var(--sh2);font-size:.78rem;font-weight:500;pointer-events:auto;animation:tIn .22s ease;max-width:300px;}
+.toast.ts{border-color:rgba(34,197,94,.32);background:rgba(34,197,94,.07);color:var(--ok);}
+.toast.te{border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.07);color:var(--danger);}
+.toast.tw{border-color:rgba(245,158,11,.28);background:rgba(245,158,11,.06);color:var(--warn);}
+@keyframes tIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes tOut{to{opacity:0;transform:translateY(8px);}}
+
+/* ── Form controls ── */
+label{display:block;font-size:.71rem;color:var(--t2);margin-bottom:3px;font-weight:500;}
+input[type=text],input[type=password]{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-family:var(--sans);font-size:.8rem;padding:7px 10px;outline:none;transition:border-color .15s;}
+input:focus{border-color:var(--accent);}
+input::placeholder{color:var(--t3);}
+
+/* ── Steps ── */
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:5px;}
+.step{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);font-size:.72rem;}
+.sn{counter-increment:s;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--a2));color:#fff;font-weight:700;font-size:.6rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+body.obsidian .sn{color:#0a0a0c;}
+.sn::before{content:counter(s);}
+.st{color:var(--t2);line-height:1.5;}
+.st strong{color:var(--text);}
+
+.hidden{display:none!important;}
+</style>
+</head>
+<body class="crimson">
+
+<!-- ══════════ HEADER ══════════ -->
+<header class="hdr">
+  <div class="logo">📊</div>
+  <div>
+    <div class="hdr-title">Rollout Status Manager</div>
+    <div class="hdr-sub">Manage rollout status for all apps in one place.</div>
+  </div>
+  <div class="hdr-right">
+
+    <!-- Auth -->
+    <div style="position:relative;" id="auth-wrap">
+      <div class="auth-pill" id="auth-pill" onclick="toggleDD('auth-dd')">
+        <span class="a-dot" id="a-dot"></span>
+        <span id="a-lbl" style="font-size:.72rem;font-weight:600;color:var(--t2);">Not signed in</span>
+        <svg class="a-chev" id="a-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="auth-dd hidden" id="auth-dd">
+        <div class="auth-lbl">Authentication</div>
+        <div id="auth-form">
+          <div style="margin-bottom:8px;">
+            <label>PIN (last 2 chars of Client ID)</label>
+            <input type="password" id="auth-pin" maxlength="2" placeholder="••" autocomplete="off" style="letter-spacing:.3em;text-align:center;font-size:1.1rem;"/>
+          </div>
+          <button class="btn btn-primary btn-full btn-sm" onclick="initAuth()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Sign In with Google
+          </button>
+          <div id="auth-status" style="font-size:.69rem;text-align:center;margin-top:6px;min-height:14px;"></div>
+        </div>
+        <div id="auth-done" class="hidden">
+          <div style="display:flex;align-items:center;gap:7px;padding:8px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.2);border-radius:var(--r);margin-bottom:8px;">
+            <span>✅</span>
+            <div><div style="font-size:.75rem;font-weight:700;color:var(--ok);">Signed In</div><div style="font-size:.65rem;color:var(--t2);">All features active.</div></div>
+          </div>
+          <button class="btn btn-ghost btn-sm btn-full" onclick="signOut()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</header>
+
+<!-- ══════════ LAYOUT ══════════ -->
+<div class="layout">
+
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar">
+
+    <!-- Top: controls -->
+    <div class="sb-top">
+      <div class="sb-label">Apps &amp; Selection</div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="sb-search" placeholder="Search apps…" oninput="filterSidebar(this.value)"/>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="quick-row">
+        <div class="qs-btn" onclick="selectAll()">✓ All</div>
+        <div class="qs-btn" onclick="deselectAll()">✗ None</div>
+        <div class="qs-btn cat-btn" onclick="selCat('kids')">🎮 Kids</div>
+        <div class="qs-btn cat-btn" onclick="selCat('parents')">👨‍👩‍👧 Parents</div>
+        <div class="qs-btn cat-btn" onclick="selCat('apps')">🛠️ Apps</div>
+      </div>
+    </div>
+
+    <!-- Middle: scrollable app list -->
+    <div class="sb-body">
+
+      <!-- Kids -->
+      <div id="cat-wrap-kids">
+        <div class="cat-header" onclick="toggleCat('cat-kids','arrow-kids')">
+          <span class="cat-icon">🎮</span>
+          <span class="cat-title">Kids Games</span>
+          <span class="cat-count" id="cc-kids">0</span>
+          <span class="cat-arrow" id="arrow-kids">▾</span>
+        </div>
+        <div class="cat-list" id="cat-kids"></div>
+      </div>
+
+      <!-- Parents -->
+      <div id="cat-wrap-parents">
+        <div class="cat-header" onclick="toggleCat('cat-parents','arrow-parents')">
+          <span class="cat-icon">👨‍👩‍👧</span>
+          <span class="cat-title">Parents Games</span>
+          <span class="cat-count" id="cc-parents">0</span>
+          <span class="cat-arrow" id="arrow-parents">▾</span>
+        </div>
+        <div class="cat-list" id="cat-parents"></div>
+      </div>
+
+      <!-- Apps -->
+      <div id="cat-wrap-apps">
+        <div class="cat-header" onclick="toggleCat('cat-apps','arrow-apps')">
+          <span class="cat-icon">🛠️</span>
+          <span class="cat-title">Applications</span>
+          <span class="cat-count" id="cc-apps">0</span>
+          <span class="cat-arrow" id="arrow-apps">▾</span>
+        </div>
+        <div class="cat-list" id="cat-apps"></div>
+      </div>
+
+      <div id="no-results" class="no-results hidden">No apps found.</div>
+    </div>
+
+    <!-- Footer: selection count + actions + theme -->
+    <div class="sb-footer">
+      <div class="sel-count-bar">
+        <span class="sel-count-txt" id="sel-count-txt">0 selected</span>
+        <button class="btn btn-ghost btn-xs" onclick="clearResults()">Clear Results</button>
+      </div>
+      <button class="btn btn-primary btn-full btn-sm" id="btn-load-sel" onclick="loadSelected()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.32"/></svg>
+        Load Selected
+      </button>
+      <button class="btn btn-ghost btn-full btn-sm" id="btn-load-all" onclick="loadAll()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Scan All 61 Apps
+      </button>
+
+          <div>
+            <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);">
+          
+              <div class="sec-lbl"></div>
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div style="font-size:11px;color:var(--cyan)"><b style="color:var(--cyan)">✶ Built like a weapon, use like a tool. ✶</b><br>- by ex-code warrior</div>
+                </div>
+              </div>
+            </div>
+          
+          </div>
+      <!-- Setup guide (commented out as requested) -->
+      <!--
+      <div style="margin-top:4px;">
+        <div class="sb-label" style="margin-bottom:4px;">Setup</div>
+        <div class="steps">
+          <div class="step"><span class="sn"></span><span class="st">Enable <strong>Google Play Android Developer API</strong>.</span></div>
+          <div class="step"><span class="sn"></span><span class="st">Create <strong>OAuth 2.0 Client ID</strong>, add your domain.</span></div>
+          <div class="step"><span class="sn"></span><span class="st">Grant <strong>Release Manager</strong> in Play Console.</span></div>
+          <div class="step"><span class="sn"></span><span class="st">Enter <strong>PIN</strong> (last 2 chars of Client ID) → Sign In.</span></div>
+        </div>
+      </div>
+      -->
+    </div>
+
+
+
+
+    <!-- Theme panel at very bottom of sidebar -->
+    <div class="sb-theme-panel">
+      <div class="sb-label">🎨 Theme</div>
+      <div class="theme-grid">
+        <!-- Light -->
+        <div class="tg-item on" data-t="aurora" onclick="setTheme('aurora')">
+          <div class="tg-circle td-aurora"></div>
+          <span class="tg-label">Aurora</span>
+        </div>
+        <div class="tg-item" data-t="sand" onclick="setTheme('sand')">
+          <div class="tg-circle td-sand"></div>
+          <span class="tg-label">Sand</span>
+        </div>
+        <div class="tg-item" data-t="mint" onclick="setTheme('mint')">
+          <div class="tg-circle td-mint"></div>
+          <span class="tg-label">Mint</span>
+        </div>
+        <div class="tg-item" data-t="crimson" onclick="setTheme('crimson')">
+          <div class="tg-circle td-crimson"></div>
+          <span class="tg-label">Crimson</span>
+        </div>
+        <div class="tg-item" data-t="blossom" onclick="setTheme('blossom')">
+          <div class="tg-circle td-blossom"></div>
+          <span class="tg-label">Blossom</span>
+        </div>
+        <!-- Dark -->
+        <div class="tg-item" data-t="cosmos" onclick="setTheme('cosmos')">
+          <div class="tg-circle td-cosmos"></div>
+          <span class="tg-label">Cosmos</span>
+        </div>
+        <div class="tg-item" data-t="obsidian" onclick="setTheme('obsidian')">
+          <div class="tg-circle td-obsidian"></div>
+          <span class="tg-label">Obsidian</span>
+        </div>
+        <!-- <div class="tg-item" data-t="neon" onclick="setTheme('neon')">
+          <div class="tg-circle td-neon"></div>
+          <span class="tg-label">Neon</span>
+        </div> -->
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ══ MAIN ══ -->
+  <main class="main">
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span style="font-size:.76rem;font-weight:700;color:var(--t2);">Production Track</span>
+        <span style="font-size:.69rem;color:var(--t3);">|</span>
+        <span id="toolbar-info" style="font-size:.72rem;color:var(--t3);">Select apps and click Load</span>
+      </div>
+      <div class="toolbar-right">
+        <span id="scan-info-txt" style="font-size:.7rem;color:var(--t3);"></span>
+        <button class="btn btn-ghost btn-xs" onclick="clearResults()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Status Filter Pills -->
+    <div class="filter-row" id="filter-row" style="display:none;">
+      <span style="font-size:.68rem;font-weight:700;color:var(--t3);margin-right:2px;">Filter:</span>
+      <div class="filter-pill active-all" id="fp-all" onclick="setFilter('all')">
+        <span class="fp-dot" style="background:var(--accent);"></span>
+        All
+        <span class="filter-count" id="fc-all">0</span>
+      </div>
+      <div class="filter-pill" id="fp-ip" onclick="setFilter('inProgress')">
+        <span class="fp-dot" style="background:var(--warn);"></span>
+        In Progress
+        <span class="filter-count" id="fc-ip" style="background:rgba(245,158,11,.15);color:var(--warn);">0</span>
+      </div>
+      <div class="filter-pill" id="fp-halted" onclick="setFilter('halted')">
+        <span class="fp-dot" style="background:var(--danger);"></span>
+        Halted
+        <span class="filter-count" id="fc-halted" style="background:rgba(239,68,68,.12);color:var(--danger);">0</span>
+      </div>
+      <div class="filter-pill" id="fp-done" onclick="setFilter('completed')">
+        <span class="fp-dot" style="background:var(--ok);"></span>
+        Completed
+        <span class="filter-count" id="fc-done" style="background:rgba(34,197,94,.12);color:var(--ok);">0</span>
+      </div>
+      <div class="filter-pill" id="fp-draft" onclick="setFilter('draft')">
+        <span class="fp-dot" style="background:var(--t3);"></span>
+        No Release
+        <span class="filter-count" id="fc-draft">0</span>
+      </div>
+    </div>
+
+    <!-- Stats bar (hidden until data loaded) -->
+    <div id="stats-bar" class="stats-bar hidden">
+      <div class="stat-block" style="cursor:pointer;" onclick="setFilter('all')" title="Show all">
+        <div class="stat-val" id="stat-total" style="color:var(--accent);">0</div>
+        <div class="stat-lbl">Apps Loaded</div>
+      </div>
+      <div class="stat-block" style="cursor:pointer;" onclick="setFilter('inProgress')" title="Filter In Progress">
+        <div class="stat-val" id="stat-ip" style="color:var(--warn);">0</div>
+        <div class="stat-lbl">In Progress</div>
+      </div>
+      <div class="stat-block" style="cursor:pointer;" onclick="setFilter('halted')" title="Filter Halted">
+        <div class="stat-val" id="stat-halted" style="color:var(--danger);">0</div>
+        <div class="stat-lbl">Halted</div>
+      </div>
+      <div class="stat-block" style="cursor:pointer;" onclick="setFilter('completed')" title="Filter Completed">
+        <div class="stat-val" id="stat-done" style="color:var(--ok);">0</div>
+        <div class="stat-lbl">Completed</div>
+      </div>
+      <div class="stat-block" style="cursor:pointer;" onclick="setFilter('draft')" title="Filter No Release">
+        <div class="stat-val" id="stat-draft" style="color:var(--t3);">0</div>
+        <div class="stat-lbl">Draft / None</div>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div id="prog-wrap" class="prog-wrap hidden">
+      <div class="prog-top">
+        <span class="prog-lbl" id="prog-lbl">Loading…</span>
+        <span class="prog-pct" id="prog-pct">0%</span>
+      </div>
+      <div class="prog-bar-track"><div class="prog-bar-fill" id="prog-bar"></div></div>
+      <div class="prog-step" id="prog-step"></div>
+    </div>
+
+    <!-- Alert -->
+    <div id="main-alert" class="hidden" style="margin:12px 20px;"></div>
+
+    <!-- Results -->
+    <div id="results" class="results">
+      <!-- Empty state -->
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">📊</div>
+        <div class="empty-title">No data loaded yet</div>
+        <div class="empty-sub">Select apps from the sidebar and click <strong>Load Selected</strong>, or use <strong>Scan All 61 Apps</strong> to load everything at once.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast container -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+/* ══════════════════════════════════════
+   APP DATA
+══════════════════════════════════════ */
+const APPS = {
+  kids: [
+    {name:"ABC Kids: Tracing & Phonics",pkg:"com.rvappstudios.abc_kids_toddler_tracing_phonics"},
+    {name:"Spelling & Phonics: Kids Games",pkg:"com.rvappstudios.abc.spelling.toddler.spell.phonics"},
+    {name:"123 Numbers - Count & Tracing",pkg:"com.rvappstudios.numbers123.toddler.counting.tracing"},
+    {name:"Puzzle Kids: Jigsaw Puzzles",pkg:"com.rvappstudios.jigsaw.puzzles.kids"},
+    {name:"Math Kids: Math Games For Kids",pkg:"com.rvappstudios.math.kids.counting"},
+    {name:"Color Kids: Coloring Games",pkg:"com.rvappstudios.shapes.colors.toddler"},
+    {name:"Kids Multiplication Math Games",pkg:"com.rvappstudios.kids.multiplication.games.multiply.math"},
+    {name:"Baby Games: Piano & Baby Phone",pkg:"com.rvappstudios.baby.games.piano.phone.kids"},
+    {name:"Coloring Games: Color & Paint",pkg:"com.rvappstudios.kids.coloring.book.color.painting"},
+    {name:"Learn to Read: Kids Games",pkg:"com.rvappstudios.sight.words.phonics.reading.kids.games"},
+    {name:"Math Games: Math for Kids",pkg:"com.rvappstudios.math.games.kids.addition.subtraction.multiplication.division"},
+    {name:"Kids Math: Math Games for Kids",pkg:"com.rvappstudios.montessori.math.games.kids.number.counting"},
+    {name:"Drawing Games: Draw & Color",pkg:"com.rvappstudios.kids.drawing.games.coloring.book.paint"},
+    {name:"Kids Games: For Toddlers 3-5",pkg:"com.rvappstudios.baby.toddler.kids.games.learning.activity"},
+    {name:"Kids Toddler & Preschool Games",pkg:"com.rvappstudios.toddler.preschool.kids.learning.games"},
+    {name:"Baby Phone & Kids Games",pkg:"com.rvappstudios.baby.phone.kids.games.toddler.learning.apps.lucas.and.friends"},
+    {name:"Kids Music: Piano, Xylo, Drums",pkg:"com.rvappstudios.kids.games.music.baby.piano.songs.lucas.and.friends"},
+  ],
+  parents: [
+    {name:"Balloon Pop: Match 3 Games",pkg:"com.rvappstudios.match3_balloon_puzzle_game"},
+    {name:"Basketball Games: Hoop Puzzles",pkg:"com.rvappstudios.basketball"},
+    {name:"Block Puzzle: Block Games",pkg:"com.rvappstudios.block.jigsaw.puzzle.game.hexa.color"},
+    {name:"Block Puzzles: Hexa Block Game",pkg:"com.rvappstudios.block.puzzle.games.classic.board"},
+    {name:"Bloody Monsters: Bouncy Bullet",pkg:"com.rvappstudios.bloodymonsters"},
+    {name:"Bubble Crusher: Bubble Pop",pkg:"com.rvappstudios.bubblecrusher2"},
+    {name:"Bubble Pop: Bubble Shooter",pkg:"com.rvappstudios.bubble.shooter.shoot.bubbles"},
+    {name:"Bubble Shooter: Pastry Pop",pkg:"com.rvappstudios.bubble.pop.bubble.shooter.puzzle.game.match3"},
+    {name:"Cake Blast: Match 3 Games",pkg:"com.rvappstudios.cake.match3.puzzle.game"},
+    {name:"Christmas Cookie: Match 3 Game",pkg:"com.rvappstudios.christmascookie"},
+    {name:"Dice Puzzle - Dice Merge Game",pkg:"com.rvappstudios.dice.games.merge.puzzle"},
+    {name:"Find The Difference: Find It",pkg:"com.rvappstudios.find.odd.one.out.spot.puzzle.game"},
+    {name:"Find The Differences - Spot it",pkg:"com.rvappstudios.puzzle.game.find.difference.ftd"},
+    {name:"Finger Slayer",pkg:"com.rvappstudios.fingerslayer"},
+    {name:"Fruit Cube Blast",pkg:"com.rvappstudios.tap.blast.match3.puzzle"},
+    {name:"Gummy Paradise: Match 3 Games",pkg:"com.rvappstudios.gummy.paradise.drag.match"},
+    {name:"Ice Cream Paradise: Match 3",pkg:"com.rvappstudios.ice.cream.paradise.match3"},
+    {name:"Jewel Gems: Jewel Games",pkg:"com.rvappstudios.jewel.gem.tap.cube.blast.puzzle.match3.game"},
+    {name:"Jigsaw Puzzles Blocks",pkg:"com.rvappstudios.tangram.jigsaw.puzzles.block.game"},
+    {name:"Jigsaw Puzzles Hexa",pkg:"com.rvappstudios.hexa.jigsaw.puzzle.block.game"},
+    {name:"Jigsaw Puzzles: Picture Puzzle",pkg:"com.rvappstudios.jigsaw.puzzles"},
+    {name:"Match Tiles: Block Puzzle Game",pkg:"com.rvappstudios.tile.match3.block.puzzle.game"},
+    {name:"Maze Games: Labyrinth Puzzles",pkg:"com.rvappstudios.maze.games.puzzle.mazes.labyrinth"},
+    {name:"Onnet Connect: Tile Matching",pkg:"com.rvappstudios.tile.connect.link.puzzle.game"},
+    {name:"Puzzles: Jigsaw Puzzle Games",pkg:"com.rvappstudios.jigsaw.puzzles.picture.block.games"},
+    {name:"Tangram Puzzle: Polygrams Game",pkg:"com.rvappstudios.tangram.blocks.puzzle.brain.games"},
+    {name:"Tile Puzzle Game: Tiles Match",pkg:"com.rvappstudios.tile.match.tiles.puzzle.game"},
+    {name:"Veggies Cut: Logic Puzzle Game",pkg:"com.rvappstudios.veggies.cut.logic.puzzle.adult.game"},
+    {name:"Word Pics - Word Games",pkg:"com.rvappstudios.two.pics.one.word.puzzle.game"},
+    {name:"Word Puzzle: Word Games",pkg:"com.rvappstudios.four.pics.one.word.pic.to.words.puzzle.game"},
+    {name:"Word Search Games: Word Find",pkg:"com.rvappstudios.word.search.puzzle.game"},
+    {name:"Word Spin: Word Games",pkg:"com.rvappstudios.pic.word.games.guess.picture.puzzle"},
+    {name:"Zombie Slice: Zombie Games",pkg:"com.rvappstudios.zombiecarnage"},
+  ],
+  apps: [
+    {name:"Alarm Clock: Mornings & Naps",pkg:"com.rvappstudios.alarm.clock.smart.sleep.timer.music"},
+    {name:"App Locker: Privacy Apps Lock",pkg:"com.rvappstudios.applock.protect.lock.app"},
+    {name:"Digital Compass: Map & GPS",pkg:"com.rvappstudios.compass.offline.direction"},
+    {name:"Flash Alerts LED - Call, SMS",pkg:"com.rvappstudios.Flash.Alerts.LED.Call.SMS.Flashlight"},
+    {name:"Flashlight: Torch Light",pkg:"com.rvappstudios.flashlight"},
+    {name:"Magnifying Glass + Flashlight",pkg:"com.rvappstudios.magnifyingglass"},
+    {name:"Mirror: Beauty Camera",pkg:"com.rvappstudios.mirror"},
+    {name:"QR Scanner and Generator",pkg:"com.rvappstudios.qr.barcode.scanner.reader.generator"},
+    {name:"Sleep Timer: Turn Music Off",pkg:"com.rvappstudios.sleep.timer.off.music.relax"},
+    {name:"Smart Calc: Daily Calculator",pkg:"com.rvappstudios.calculator.free.app"},
+    {name:"Stopwatch and Timer",pkg:"com.rvappstudios.timer.multiple.alarm.stopwatch"},
+  ],
+};
+
+/* ══════════════════════════════════════
+   AUTH
+══════════════════════════════════════ */
+const _ENC = "WF1bU1VSXFldXF1YQFwHAQAbVQQDD14aXwADBQQfCwBdABsFAF8MGAkOWAYGRQwbHRhDDAIECgcIHh4OHwgCBRkOAx9DCAIG";
+const AUTH_PIN = "mk";
+let FULL_CID = null;
+function _dec(pin){const r=atob(_ENC);let o='';for(let i=0;i<r.length;i++)o+=String.fromCharCode(r.charCodeAt(i)^pin.charCodeAt(i%pin.length));return o;}
+
+const state = { token:null, tokenExpiry:null };
+
+function initAuth(){
+  const pin=$('auth-pin').value.trim().toLowerCase();
+  if(pin!==AUTH_PIN.toLowerCase()){setAuthStatus('Incorrect PIN.','err');return;}
+  FULL_CID=_dec(pin);
+  if(!window.google){setAuthStatus('Google Sign-In not loaded.','err');return;}
+  google.accounts.oauth2.initTokenClient({
+    client_id:FULL_CID,
+    scope:'https://www.googleapis.com/auth/androidpublisher',
+    callback:onToken,
+  }).requestAccessToken();
+}
+function onToken(resp){
+  if(resp.error){setAuthStatus('Error: '+resp.error,'err');return;}
+  state.token=resp.access_token;
+  state.tokenExpiry=Date.now()+resp.expires_in*1000;
+  setAuthStatus('','ok');
+  $('auth-form').classList.add('hidden');
+  $('auth-done').classList.remove('hidden');
+  $('auth-dd').classList.add('hidden');
+  $('a-dot').classList.add('on');
+  $('auth-pill').classList.add('on');
+  $('a-chev').style.transform='';
+  $('a-lbl').textContent='Authenticated';
+  $('a-lbl').style.color='var(--accent)';
+  toast('Signed in ✓','ts');
+}
+function signOut(){
+  if(state.token&&window.google)google.accounts.oauth2.revoke(state.token);
+  state.token=null;state.tokenExpiry=null;
+  $('auth-form').classList.remove('hidden');
+  $('auth-done').classList.add('hidden');
+  $('a-dot').classList.remove('on');
+  $('auth-pill').classList.remove('on');
+  $('a-lbl').textContent='Not signed in';
+  $('a-lbl').style.color='';
+  $('auth-pin').value='';
+  setAuthStatus('','');
+}
+function setAuthStatus(msg,type){
+  const el=$('auth-status');
+  el.textContent=msg;
+  el.style.color=type==='err'?'var(--danger)':type==='ok'?'var(--ok)':'var(--t2)';
+}
+function requireAuth(){
+  if(!state.token)throw new Error('Sign in first.');
+  if(state.tokenExpiry&&Date.now()>state.tokenExpiry)throw new Error('Token expired — sign out and back in.');
+}
+function authHdr(){return{'Authorization':`Bearer ${state.token}`,'Content-Type':'application/json'};}
+
+/* ══════════════════════════════════════
+   UTILITIES
+══════════════════════════════════════ */
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+async function apiFetch(url,opts={}){
+  const r=await fetch(url,opts);let b;try{b=await r.json();}catch{b={};}
+  if(!r.ok){const m=b?.error?.message||`HTTP ${r.status}`;throw Object.assign(new Error(m),{status:r.status,body:b});}
+  return b;
+}
+function btnLoad(btn,txt=''){btn._o=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<div class="spinner"></div>${txt?'<span>'+esc(txt)+'</span>':''}`;}
+function btnReset(btn){if(btn._o)btn.innerHTML=btn._o;btn.disabled=false;btn._o=null;}
+
+function showMainAlert(msg,type='error'){
+  const el=$('main-alert');
+  el.className=`alert alert-${type}`;
+  el.innerHTML=`<span>${type==='error'?'❌':type==='warn'?'⚠️':'ℹ️'}</span><span>${esc(msg)}</span>`;
+  el.classList.remove('hidden');
+}
+function hideMainAlert(){$('main-alert').classList.add('hidden');}
+
+/* Toast */
+function toast(msg,type='ts',dur=3000){
+  const c=$('toast-wrap');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  const ic={ts:'✅',te:'❌',tw:'⚠️'};
+  t.innerHTML=`<span>${ic[type]||'ℹ️'}</span><span>${esc(msg)}</span>`;
+  c.appendChild(t);
+  setTimeout(()=>{t.style.animation='tOut .22s ease forwards';setTimeout(()=>t.remove(),230);},dur);
+}
+
+/* Avatar fallback */
+function avatarUrl(name,pkg,size=40){
+  const init=(name||pkg||'A').replace(/[^a-zA-Z\s]/g,' ').trim().split(/\s+/).filter(Boolean).map(w=>w[0].toUpperCase()).join('').slice(0,2)||'A';
+  const pal=['4ade80','22d3ee','818cf8','f59e0b','f87171','a78bfa','34d399'];
+  const bg=pal[Math.abs((pkg||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0))%pal.length];
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(init)}&size=${size}&background=${bg}&color=ffffff&bold=true&format=png`;
+}
+if(!window._icoCache)window._icoCache={};
+async function resolveIcon(pkg,name){
+  if(window._icoCache[pkg]!==undefined)return window._icoCache[pkg];
+  const u=`https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en`;
+  const tries=[
+    ()=>fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw 0;return r.json().then(j=>j.contents||'');}),
+    ()=>fetch(`https://corsproxy.io/?${u}`,{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw 0;return r.text();}),
+    ()=>fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw 0;return r.text();}),
+  ];
+  function extract(html){
+    if(!html||html.length<500)return null;
+    const pats=[/property=["']og:image["'][^>]*content=["'](https:\/\/[^"']+)["']/i,/content=["'](https:\/\/[^"']+)["'][^>]*property=["']og:image["']/i];
+    for(const p of pats){const m=html.match(p);if(m&&m[1]&&m[1].includes('play-lh')){let url=m[1].replace(/&amp;/g,'&');url=url.replace(/=[whs]\d+(-rw)?$/,'=s96-rw');if(!url.match(/=s\d+/))url+='=s96-rw';return url;}}
+    const jm=html.match(/"image"\s*:\s*"(https:\/\/play-lh[^"]{20,})"/);
+    if(jm){let url=jm[1].replace(/\\u003d/g,'=');url=url.replace(/=[whs]\d+(-rw)?$/,'=s96-rw');return url;}
+    return null;
+  }
+  for(const t of tries){try{const h=await t();const url=extract(h);if(url){window._icoCache[pkg]=url;return url;}}catch{}}
+  window._icoCache[pkg]=null;return null;
+}
+function setIcon(imgEl,pkg,name,size=40){
+  if(!imgEl)return;
+  imgEl.src=avatarUrl(name,pkg,size);
+  resolveIcon(pkg,name).then(url=>{if(!url)return;const tmp=new Image();tmp.onload=()=>{imgEl.src=url;};tmp.src=url;});
+}
+
+/* ══════════════════════════════════════
+   THEME
+══════════════════════════════════════ */
+const THEMES={
+  aurora:{label:'Aurora',dot:'td-aurora'},
+  sand:{label:'Sand',dot:'td-sand'},
+  mint:{label:'Mint',dot:'td-mint'},
+  crimson:{label:'Crimson',dot:'td-crimson'},
+  blossom:{label:'Blossom',dot:'td-blossom'},
+  cosmos:{label:'Cosmos',dot:'td-cosmos'},
+  obsidian:{label:'Obsidian',dot:'td-obsidian'},
+  neon:{label:'Neon',dot:'td-neon'},
+};
+function setTheme(t){
+  document.body.className=t;
+  localStorage.setItem('rt_theme',t);
+  // Update sidebar theme grid active state
+  document.querySelectorAll('.tg-item').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+}
+
+/* Dropdown toggle — auth only now */
+function toggleDD(id){
+  const dd=$(id);if(!dd)return;
+  const wasHidden=dd.classList.contains('hidden');
+  ['auth-dd'].forEach(x=>$(x)?.classList.add('hidden'));
+  if(wasHidden)dd.classList.remove('hidden');
+  if(id==='auth-dd'){const c=$('a-chev');if(c)c.style.transform=wasHidden?'rotate(180deg)':'';}
+}
+document.addEventListener('click',e=>{
+  if(!$('auth-wrap').contains(e.target)){$('auth-dd')?.classList.add('hidden');const c=$('a-chev');if(c)c.style.transform='';}
+});
+
+/* ══════════════════════════════════════
+   SIDEBAR — BUILD + FILTER + SELECT
+══════════════════════════════════════ */
+const selected = new Set(); // selected pkgs
+
+function buildSidebar(){
+  const cats={kids:APPS.kids,parents:APPS.parents,apps:APPS.apps};
+  Object.entries(cats).forEach(([cat,list])=>{
+    const el=$(('cat-'+cat));
+    $('cc-'+cat).textContent=list.length;
+    list.forEach(app=>{
+      const item=document.createElement('div');
+      item.className='app-item';
+      item.dataset.pkg=app.pkg;item.dataset.cat=cat;
+      item.dataset.name=app.name.toLowerCase();
+      const iid='sico-'+app.pkg.replace(/[^a-z0-9]/gi,'_');
+      item.innerHTML=`
+        <div class="ai-check"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <img id="${iid}" class="ai-ico" src="${avatarUrl(app.name,app.pkg,40)}" alt=""/>
+        <span class="ai-name" title="${esc(app.name)}">${esc(app.name)}</span>`;
+      item.addEventListener('click',()=>toggleItem(item,app.pkg));
+      el.appendChild(item);
+      setTimeout(()=>setIcon(document.getElementById(iid),app.pkg,app.name,40),300);
+    });
+  });
+  updateSelCount();
+}
+
+function toggleItem(item,pkg){
+  if(selected.has(pkg)){selected.delete(pkg);item.classList.remove('sel');}
+  else{selected.add(pkg);item.classList.add('sel');}
+  updateSelCount();
+}
+function selectAll(){
+  document.querySelectorAll('.app-item').forEach(item=>{selected.add(item.dataset.pkg);item.classList.add('sel');});
+  updateSelCount();
+}
+function deselectAll(){
+  selected.clear();
+  document.querySelectorAll('.app-item').forEach(item=>item.classList.remove('sel'));
+  updateSelCount();
+}
+function selCat(cat){
+  document.querySelectorAll(`.app-item[data-cat="${cat}"]`).forEach(item=>{selected.add(item.dataset.pkg);item.classList.add('sel');});
+  updateSelCount();
+}
+function updateSelCount(){
+  const n=selected.size;
+  $('sel-count-txt').textContent=n===0?'0 selected':`${n} app${n>1?'s':''} selected`;
+  $('btn-load-sel').disabled=n===0;
+}
+
+function filterSidebar(q){
+  q=q.toLowerCase().trim();
+  let any=false;
+  ['kids','parents','apps'].forEach(cat=>{
+    const items=document.querySelectorAll(`.app-item[data-cat="${cat}"]`);
+    let vis=0;
+    items.forEach(item=>{
+      const show=!q||item.dataset.name.includes(q)||item.dataset.pkg.includes(q);
+      item.style.display=show?'':'none';
+      if(show)vis++;
+    });
+    $('cat-wrap-'+cat).style.display=(!q||vis>0)?'':'none';
+    if(vis>0)any=true;
+    if(q&&vis>0){$('cat-'+cat).style.display='flex';$('arrow-'+cat).style.transform='';}
+  });
+  $('no-results').classList.toggle('hidden',any||!q);
+}
+
+function toggleCat(id,arrowId){
+  const list=$(id);const hidden=list.style.display==='none'||list.style.display==='';
+  list.style.display=hidden?'flex':'none';
+  const a=$(arrowId);if(a)a.style.transform=hidden?'':'rotate(-90deg)';
+}
+
+/* ══════════════════════════════════════
+   API
+══════════════════════════════════════ */
+const BASE='https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
+
+async function editsInsert(pkg){
+  const d=await apiFetch(`${BASE}/${pkg}/edits`,{method:'POST',headers:authHdr(),body:'{}'});
+  return d.id;
+}
+async function editsCommit(pkg,editId){
+  return apiFetch(`${BASE}/${pkg}/edits/${editId}:commit`,{method:'POST',headers:authHdr(),body:'{}'});
+}
+async function fetchTracks(pkg){
+  // editsInsert returns edit object — capture lastModifiedMs for release date proxy
+  const editRes=await apiFetch(`${BASE}/${pkg}/edits`,{method:'POST',headers:authHdr(),body:'{}'});
+  const editId=editRes.id;
+  // Edit's lastModifiedMs = when the current live version was last updated
+  const editLastMs=editRes.lastModifiedMs||editRes.expiryTimeSeconds||null;
+  const d=await apiFetch(`${BASE}/${pkg}/edits/${editId}/tracks`,{headers:{'Authorization':`Bearer ${state.token}`}});
+  const tracks=d.tracks||[];
+  // Attach editLastMs to every release that doesn't already have one
+  tracks.forEach(t=>(t.releases||[]).forEach(rel=>{
+    if(!rel.lastModifiedMs && !rel.releaseTime) rel._editMs=editLastMs;
+  }));
+  return tracks;
+}
+
+// Override editsInsert to still work standalone (used by doTrackUpdate etc.)
+async function editsInsert(pkg){
+  const d=await apiFetch(`${BASE}/${pkg}/edits`,{method:'POST',headers:authHdr(),body:'{}'});
+  return d.id;
+}
+
+/* ══════════════════════════════════════
+   LOADING ORCHESTRATOR
+══════════════════════════════════════ */
+let loadedResults=[]; // cache
+
+function setProgress(pct,lbl,step=''){
+  $('prog-bar').style.width=pct+'%';
+  $('prog-lbl').textContent=lbl;
+  $('prog-pct').textContent=pct+'%';
+  $('prog-step').textContent=step;
+}
+
+async function runLoad(appsToLoad){
+  $('prog-wrap').classList.remove('hidden');
+  $('stats-bar').classList.add('hidden');
+  hideMainAlert();
+  // Safe hide of empty-state — may already be removed from DOM after prior render
+  const emptyEl = $('empty-state');
+  if(emptyEl) emptyEl.style.display = 'none';
+  loadedResults=[];
+  const total=appsToLoad.length;
+
+  for(let i=0;i<total;i++){
+    const app=appsToLoad[i];
+    const pct=Math.round((i/total)*100);
+    setProgress(pct,`Loading ${i+1} / ${total}`,app.name);
+    $('scan-info-txt').textContent=`${i+1} / ${total}`;
+    try{
+      const tracks=await fetchTracks(app.pkg);
+      loadedResults.push({name:app.name,pkg:app.pkg,tracks});
+    }catch(e){
+      loadedResults.push({name:app.name,pkg:app.pkg,tracks:null,error:e.message});
+    }
+    // Render incrementally every 4
+    if((i+1)%4===0||(i+1)===total)renderResults(loadedResults);
+  }
+
+  setProgress(100,`✅ Done — ${loadedResults.filter(r=>r.tracks).length} loaded`,'');
+  $('scan-info-txt').textContent=`${loadedResults.filter(r=>r.tracks).length} / ${total} loaded`;
+  renderResults(loadedResults);
+  setTimeout(()=>{ const pw=$('prog-wrap'); if(pw) pw.classList.add('hidden'); },2500);
+}
+
+async function loadSelected(){
+  try{
+    requireAuth();
+    if(selected.size===0){toast('Select at least one app first.','tw');return;}
+    const btn=$('btn-load-sel');
+    btnLoad(btn,'Loading…');
+    const all=[...APPS.kids,...APPS.parents,...APPS.apps];
+    const toLoad=all.filter(a=>selected.has(a.pkg));
+    await runLoad(toLoad);
+    toast(`Loaded ${toLoad.length} app${toLoad.length>1?'s':''}  ✓`,'ts');
+  }catch(e){showMainAlert(e.message);}
+  finally{btnReset($('btn-load-sel'));}
+}
+
+async function loadAll(){
+  try{
+    requireAuth();
+    const btn=$('btn-load-all');
+    btnLoad(btn,'Scanning…');
+    const all=[...APPS.kids,...APPS.parents,...APPS.apps];
+    await runLoad(all);
+    toast(`Scanned all 61 apps ✓`,'ts');
+  }catch(e){showMainAlert(e.message);}
+  finally{btnReset($('btn-load-all'));}
+}
+
+function clearResults(){
+  loadedResults=[];
+  activeFilter='all';
+  $('filter-row').style.display='none';
+  setFilter('all');
+  $('results').innerHTML='';
+  $('results').appendChild(buildEmptyState());
+  $('stats-bar').classList.add('hidden');
+  $('scan-info-txt').textContent='';
+  $('toolbar-info').textContent='Select apps and click Load';
+  hideMainAlert();
+  $('prog-wrap').classList.add('hidden');
+}
+function buildEmptyState(){
+  const d=document.createElement('div');
+  d.className='empty-state';d.id='empty-state';
+  d.innerHTML=`<div class="empty-icon">📊</div><div class="empty-title">No data loaded yet</div><div class="empty-sub">Select apps from the sidebar and click <strong>Load Selected</strong>, or use <strong>Scan All 61 Apps</strong> to load everything at once.</div>`;
+  return d;
+}
+
+/* ══════════════════════════════════════
+   STATUS FILTER
+══════════════════════════════════════ */
+let activeFilter = 'all'; // 'all' | 'inProgress' | 'halted' | 'completed' | 'draft'
+
+function setFilter(f) {
+  activeFilter = f;
+  // Update pill active classes
+  const map = { all:'fp-all', inProgress:'fp-ip', halted:'fp-halted', completed:'fp-done', draft:'fp-draft' };
+  const cls  = { all:'active-all', inProgress:'active-ip', halted:'active-halted', completed:'active-done', draft:'active-draft' };
+  Object.entries(map).forEach(([key, id]) => {
+    const el = $(id); if (!el) return;
+    el.classList.remove('active-all','active-ip','active-halted','active-done','active-draft');
+    if (key === f) el.classList.add(cls[key]);
+  });
+  applyFilter();
+}
+
+function applyFilter() {
+  if (!loadedResults.length) return;
+  if (activeFilter === 'all') {
+    // Show all cards
+    document.querySelectorAll('.r-card').forEach(c => c.style.display = '');
+    $('toolbar-info').textContent = `${loadedResults.filter(r=>r.tracks).length} apps · Production track`;
+    return;
+  }
+  let visible = 0;
+  loadedResults.forEach(({ pkg, tracks, error }) => {
+    const ps = pkg.replace(/[^a-z0-9]/gi,'_');
+    const card = $('rcard-' + ps);
+    if (!card) return;
+    let show = false;
+    if (activeFilter === 'draft' && (error || !tracks || !tracks.length)) {
+      show = true;
+    } else if (tracks) {
+      const prod = tracks.find(t => t.track === 'production');
+      if (!prod && activeFilter === 'draft') { show = true; }
+      else if (prod) {
+        const rels = (prod.releases || []).filter(r => r.status !== 'inactive');
+        if (!rels.length && activeFilter === 'draft') show = true;
+        else show = rels.some(r => r.status === activeFilter);
+      }
+    }
+    card.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  $('toolbar-info').textContent = `Showing ${visible} apps · ${activeFilter === 'inProgress' ? 'In Progress' : activeFilter.charAt(0).toUpperCase() + activeFilter.slice(1)}`;
+}
+
+function updateFilterCounts(st, total) {
+  $('fc-all').textContent   = total;
+  $('fc-ip').textContent    = st.ip;
+  $('fc-halted').textContent = st.halted;
+  $('fc-done').textContent  = st.done;
+  $('fc-draft').textContent = st.draft + (total - st.total); // includes errors/no-prod
+}
+
+/* ══════════════════════════════════════
+   RENDER
+══════════════════════════════════════ */
+// Production only — uncomment below to add other tracks
+const SHOW_TRACKS = ['production']; // add 'beta','alpha','internal' to re-enable
+
+const TRACK_BADGE = {
+  production:'t-badge t-prod', beta:'t-badge t-beta',
+  alpha:'t-badge t-alpha', internal:'t-badge t-int',
+};
+const TRACK_EMOJI = { production:'🚀', beta:'🌐', alpha:'🧪', internal:'🔒' };
+
+function barColor(status){
+  return{inProgress:'var(--warn)',halted:'var(--danger)',completed:'var(--ok)',draft:'var(--t3)'}[status]||'var(--t3)';
+}
+function chipClass(status){
+  return{inProgress:'chip-ip',halted:'chip-halted',completed:'chip-done',draft:'chip-draft'}[status]||'chip-draft';
+}
+
+// Format epoch milliseconds or seconds to readable date/time
+function fmtDate(val){
+  if(!val)return null;
+  let ms=Number(val);
+  if(isNaN(ms)||ms===0)return null;
+  // API sometimes returns seconds (10 digits), sometimes ms (13 digits)
+  if(ms < 1e11) ms=ms*1000; // convert seconds → ms
+  const d=new Date(ms);
+  if(isNaN(d.getTime()))return null;
+  return d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true});
+}
+
+function renderResults(list){
+  // Stats
+  let st={total:0,ip:0,halted:0,done:0,draft:0};
+  list.forEach(({tracks,error})=>{
+    if(!tracks){st.draft++;return;}
+    st.total++;
+    const prod=tracks.find(t=>t.track==='production');
+    if(!prod){st.draft++;return;}
+    const rels=(prod.releases||[]).filter(r=>r.status!=='inactive');
+    if(!rels.length){st.draft++;return;}
+    rels.forEach(rel=>{
+      if(rel.status==='inProgress')st.ip++;
+      else if(rel.status==='halted')st.halted++;
+      else if(rel.status==='completed')st.done++;
+      else st.draft++;
+    });
+  });
+  $('stat-total').textContent=list.filter(r=>r.tracks).length;
+  $('stat-ip').textContent=st.ip;
+  $('stat-halted').textContent=st.halted;
+  $('stat-done').textContent=st.done;
+  $('stat-draft').textContent=st.draft;
+  $('stats-bar').classList.toggle('hidden',list.length===0);
+  $('toolbar-info').textContent=`${list.filter(r=>r.tracks).length} apps · Production track`;
+
+  // Show filter row and update counts
+  const filterRow=$('filter-row');
+  if(list.length>0){filterRow.style.display='flex';updateFilterCounts(st,list.length);}
+  else filterRow.style.display='none';
+
+  const container=$('results');
+  container.innerHTML='';
+
+  if(!list.length){container.appendChild(buildEmptyState());return;}
+
+  list.forEach(({name,pkg,tracks,error})=>{
+    const ps=pkg.replace(/[^a-z0-9]/gi,'_');
+    const card=document.createElement('div');
+    card.className='r-card';card.id='rcard-'+ps;
+    const psUrl=`https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`;
+
+    const iid='rico-'+ps;
+    card.innerHTML=`
+      <div class="r-card-hdr">
+        <img id="${iid}" class="r-app-ico" src="${avatarUrl(name,pkg,68)}" alt=""/>
+        <div style="min-width:0;flex:1;">
+          <div class="r-app-name">${esc(name)}</div>
+          <a class="r-app-pkg-link" href="${psUrl}" target="_blank" rel="noopener" title="Open in Play Store">
+            ${esc(pkg)}
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-left:3px;vertical-align:middle;opacity:.7;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <span id="rcmsg-${ps}"></span>
+        <button class="btn btn-ghost btn-xs" onclick="refreshCard('${pkg.replace(/'/g,"\\'")}','${name.replace(/'/g,"\\'")}')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.32"/></svg>
+          Refresh
+        </button>
+      </div>`;
+
+    if(error){
+      card.innerHTML+=`<div class="r-empty" style="color:var(--danger);">⚠ ${esc(error)}</div>`;
+    }else if(!tracks||!tracks.length){
+      card.innerHTML+=`<div class="r-empty">No track data.</div>`;
+    }else{
+      const trackMap={};
+      tracks.forEach(t=>trackMap[t.track]=t);
+      const tracksDiv=document.createElement('div');
+      tracksDiv.className='r-tracks';
+      let anyRow=false;
+
+      SHOW_TRACKS.forEach(tName=>{
+        const t=trackMap[tName];
+        if(!t)return;
+        const rels=(t.releases||[]).filter(r=>r.status!=='inactive');
+        if(!rels.length)return;
+
+        rels.forEach((rel,ri)=>{
+          anyRow=true;
+          const pct=rel.userFraction!==undefined?Math.round(rel.userFraction*100):(rel.status==='completed'?100:0);
+          const vcs=(rel.versionCodes||[]).join(', ');
+          const bc=barColor(rel.status);
+          const actId=`tact-${ps}-${tName}-${ri}`;
+          const slId=`rsl-${ps}-${tName}-${ri}`;
+          const nmId=`rnm-${ps}-${tName}-${ri}`;
+
+          // Release date — check all possible field names the Play API may return
+          // lastModifiedMs (ms), releaseTime (seconds), completedAt (ms), _editMs (fallback from edit object)
+          const relDateMs = rel.lastModifiedMs || rel.releaseTime || rel.completedAt || rel._editMs || null;
+          const relDateStr = fmtDate(relDateMs);
+
+          const row=document.createElement('div');
+          row.className='r-track-row';
+
+          // Track name cell
+          const nameCell=document.createElement('div');
+          nameCell.className='r-track-name';
+          nameCell.innerHTML=`<span>${TRACK_EMOJI[tName]||'📦'}</span><span class="${TRACK_BADGE[tName]||'t-badge'}">${tName}</span>`;
+
+          // Info cell
+          const infoCell=document.createElement('div');
+          infoCell.style.flex='1';infoCell.style.minWidth='0';
+
+          // Version + date line
+          // const vcLine = `vc: ${esc(vcs)}${rel.name?' · <strong>'+esc(rel.name)+'</strong>':''}${relDateStr?` <span class="r-rel-date">🕐 ${esc(relDateStr)}</span>`:''}`;
+
+          const vcLine = `vc: ${rel.name ? ' · ' + esc(rel.name) : ''}`;
+
+           infoCell.innerHTML=`<div class="r-pct-row">
+            <div class="r-pct-bar"><div class="r-pct-fill" style="width:${pct}%;background:${bc};"></div></div>
+            <div class="r-pct-num" style="color:${bc};">${pct}%</div>
+            <span class="r-status-chip ${chipClass(rel.status)}">${rel.status||'unknown'}</span>
+          </div>
+          <div class="r-meta">${vcLine}</div>
+          ${rel.releaseNotes?.length?`<div class="r-notes">📝 ${esc((rel.releaseNotes[0]?.text||'').slice(0,90))}${(rel.releaseNotes[0]?.text||'').length>90?'…':''}</div>`:''}`;
+
+          // Actions cell
+          const actCell=document.createElement('div');
+          actCell.className='r-actions';actCell.id=actId;
+
+          if(rel.status==='inProgress'){
+            actCell.innerHTML=`
+              <div class="pct-editor">
+                <input type="range" min="1" max="100" value="${pct}" id="${slId}" oninput="syncP('${slId}','${nmId}',this.value)"/>
+                <input type="number" min="1" max="100" value="${pct}" id="${nmId}" oninput="syncP('${slId}','${nmId}',this.value)"/>
+                <span style="font-size:.68rem;color:var(--t3);">%</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" onclick="doUpdatePct('${pkg}','${tName}','${vcs}','${nmId}','${ps}','${actId}')">Update %</button>
+              <button class="btn btn-xs" style="background:rgba(239,68,68,.1);color:var(--danger);border:1px solid rgba(239,68,68,.22);" onclick="doHalt('${pkg}','${tName}','${vcs}','${ps}','${actId}')">⏸ Halt</button>`;
+          }else if(rel.status==='halted'){
+            actCell.innerHTML=`
+              <button class="btn btn-xs" style="background:rgba(34,197,94,.1);color:var(--ok);border:1px solid rgba(34,197,94,.22);" onclick="doResume('${pkg}','${tName}','${vcs}','${ps}','${actId}')">▶ Resume</button>
+              <button class="btn btn-xs" style="background:rgba(67,97,238,.1);color:var(--accent);border:1px solid rgba(67,97,238,.22);" onclick="doFull('${pkg}','${tName}','${vcs}','${ps}','${actId}')">🚀 Full Release</button>`;
+          }else if(rel.status==='completed'){
+            actCell.innerHTML=`<span style="font-size:.72rem;color:var(--ok);font-weight:700;">✓ Fully released</span>`;
+          }else if(rel.status==='draft'){
+            actCell.innerHTML=`<button class="btn btn-ghost btn-xs" onclick="doFull('${pkg}','${tName}','${vcs}','${ps}','${actId}')">▶ Publish</button>`;
+          }
+
+          row.appendChild(nameCell);row.appendChild(infoCell);row.appendChild(actCell);
+          tracksDiv.appendChild(row);
+        });
+      });
+
+      if(!anyRow){
+        tracksDiv.innerHTML=`<div class="r-empty">No active production release.</div>`;
+      }
+      card.appendChild(tracksDiv);
+    }
+
+    container.appendChild(card);
+    setTimeout(()=>setIcon(document.getElementById(iid),pkg,name,68),100);
+  });
+
+  // Re-apply current filter after render
+  applyFilter();
+}
+
+/* ══════════════════════════════════════
+   ROLLOUT ACTIONS
+══════════════════════════════════════ */
+function syncP(slId,nmId,val){const s=$(slId),n=$(nmId);if(s)s.value=val;if(n)n.value=val;}
+
+function lockAct(actId){const e=$(actId);if(e){e.style.opacity='.45';e.style.pointerEvents='none';}}
+function unlockAct(actId){const e=$(actId);if(e){e.style.opacity='1';e.style.pointerEvents='';}}
+
+function cardMsg(ps,msg,type='ok'){
+  const el=$(`rcmsg-${ps}`);if(!el)return;
+  el.className=`r-card-msg ${type}`;el.textContent=msg;
+  setTimeout(()=>{el.textContent='';el.className='';},4500);
+}
+
+async function doTrackUpdate(pkg,track,vcs,updates){
+  const editId=await editsInsert(pkg);
+  const vcArr=vcs.split(',').map(v=>v.trim()).filter(Boolean);
+  const rel={status:updates.status,versionCodes:vcArr};
+  if(updates.userFraction!==undefined)rel.userFraction=updates.userFraction;
+  await apiFetch(`${BASE}/${pkg}/edits/${editId}/tracks/${track}`,{
+    method:'PUT',headers:authHdr(),body:JSON.stringify({track,releases:[rel]}),
+  });
+  await editsCommit(pkg,editId);
+}
+
+async function refreshCard(pkg,name){
+  const ps=pkg.replace(/[^a-z0-9]/gi,'_');
+  // Dim card while refreshing (safe - may already be in DOM)
+  const cardBefore=$('rcard-'+ps);
+  if(cardBefore)cardBefore.style.opacity='.55';
+  try{
+    requireAuth();
+    const tracks=await fetchTracks(pkg);
+    // Update cache
+    const idx=loadedResults.findIndex(r=>r.pkg===pkg);
+    if(idx>=0)loadedResults[idx]={...loadedResults[idx],tracks,error:undefined};
+    else loadedResults.push({name,pkg,tracks});
+    // Re-render everything (rebuilds DOM)
+    renderResults(loadedResults);
+    // Re-query card from fresh DOM after render
+    const cardAfter=$('rcard-'+ps);
+    if(cardAfter)cardAfter.style.opacity='1';
+    cardMsg(ps,'✓ Refreshed','ok');
+  }catch(e){
+    toast('Refresh failed: '+e.message,'te');
+    // Re-query in case DOM was rebuilt
+    const cardAfter=$('rcard-'+ps);
+    if(cardAfter)cardAfter.style.opacity='1';
+  }
+}
+
+async function doUpdatePct(pkg,track,vcs,nmId,ps,actId){
+  const n=$(nmId);const pct=n?parseInt(n.value):0;
+  if(isNaN(pct)||pct<1||pct>100){toast('Enter a valid % (1–100)','tw');return;}
+  lockAct(actId);
+  const appName=([...APPS.kids,...APPS.parents,...APPS.apps].find(a=>a.pkg===pkg)||{name:pkg}).name;
+  try{
+    requireAuth();
+    if(pct===100){
+      await doTrackUpdate(pkg,track,vcs,{status:'completed'});
+      toast('🚀 Full release completed!','ts',4000);
+    }else{
+      await doTrackUpdate(pkg,track,vcs,{status:'inProgress',userFraction:pct/100});
+      toast(`✅ Rollout updated → ${pct}%`,'ts');
+    }
+    await refreshCard(pkg,appName);
+    // cardMsg called inside refreshCard via renderResults — use ps after DOM rebuild
+    cardMsg(ps,pct===100?`✓ Released to 100%`:`✓ Rollout updated → ${pct}%`,'ok');
+  }catch(e){
+    toast('Update failed: '+e.message,'te');
+    // DOM may or may not have been rebuilt; safe re-query
+    const act=$(actId);if(act){act.style.opacity='1';act.style.pointerEvents='';}
+    cardMsg(ps,'✗ Failed','err');
+  }
+}
+
+async function doHalt(pkg,track,vcs,ps,actId){
+  if(!confirm(`Halt rollout for "${track}"?\n\n${pkg}\n\nThis pauses the rollout for all users.`))return;
+  lockAct(actId);
+  const appName=([...APPS.kids,...APPS.parents,...APPS.apps].find(a=>a.pkg===pkg)||{name:pkg}).name;
+  try{
+    requireAuth();
+    await doTrackUpdate(pkg,track,vcs,{status:'halted'});
+    toast('⏸ Rollout halted','tw');
+    await refreshCard(pkg,appName);
+    cardMsg(ps,'⏸ Rollout halted','ok');
+  }catch(e){
+    toast('Halt failed: '+e.message,'te');
+    const act=$(actId);if(act){act.style.opacity='1';act.style.pointerEvents='';}
+    cardMsg(ps,'✗ Failed','err');
+  }
+}
+
+async function doResume(pkg,track,vcs,ps,actId){
+  lockAct(actId);
+  const appName=([...APPS.kids,...APPS.parents,...APPS.apps].find(a=>a.pkg===pkg)||{name:pkg}).name;
+  try{
+    requireAuth();
+    await doTrackUpdate(pkg,track,vcs,{status:'inProgress',userFraction:0.1});
+    toast('▶ Rollout resumed at 10%','ts');
+    await refreshCard(pkg,appName);
+    cardMsg(ps,'▶ Resumed at 10%','ok');
+  }catch(e){
+    toast('Resume failed: '+e.message,'te');
+    const act=$(actId);if(act){act.style.opacity='1';act.style.pointerEvents='';}
+    cardMsg(ps,'✗ Failed','err');
+  }
+}
+
+async function doFull(pkg,track,vcs,ps,actId){
+  if(!confirm(`Release to 100% for "${track}"?\n\n${pkg}\n\nThis will release to all users.`))return;
+  lockAct(actId);
+  const appName=([...APPS.kids,...APPS.parents,...APPS.apps].find(a=>a.pkg===pkg)||{name:pkg}).name;
+  try{
+    requireAuth();
+    await doTrackUpdate(pkg,track,vcs,{status:'completed'});
+    toast('🚀 Full release completed!','ts',4000);
+    await refreshCard(pkg,appName);
+    cardMsg(ps,'🚀 Released to 100%','ok');
+  }catch(e){
+    toast('Release failed: '+e.message,'te');
+    const act=$(actId);if(act){act.style.opacity='1';act.style.pointerEvents='';}
+    cardMsg(ps,'✗ Failed','err');
+  }
+}
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  const t=localStorage.getItem('rt_theme')||'crimson';
+  setTheme(t);
+  buildSidebar();
+  ['kids','parents','apps'].forEach(k=>{const l=$('cat-'+k);if(l)l.style.display='flex';});
+  $('btn-load-sel').disabled=true;
+});
+</script>
+</body>
+</html>
